@@ -4,6 +4,9 @@ RUN apt update && apt install -y procps curl
 
 WORKDIR /home/node/app
 
+# The node_modules volume inherits this ownership when it is first created
+RUN mkdir -p node_modules && chown -R node:node /home/node/app
+
 USER node
 
 CMD [ "tail", "-f", "/dev/null" ] 
