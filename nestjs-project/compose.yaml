@@ -7,6 +7,9 @@ services:
       - 3000:3000
     volumes:
       - .:/home/node/app
+      # Keeps node_modules off the host bind mount: module loading through the
+      # mount is slow enough on Windows/macOS to time out the test suites.
+      - node_modules:/home/node/app/node_modules
     depends_on:
       db:
         condition: service_healthy
@@ -33,4 +36,5 @@ services:
       - "1025:1025"
       - "8025:8025"
 
-
+volumes:
+  node_modules:
