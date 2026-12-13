@@ -22,9 +22,11 @@ import { ApiErrorEnvelope } from '../common/openapi/api-error-envelope.dto';
 import { PartUrlsDto } from './dto/part-urls.dto';
 import { StartUploadDto } from './dto/start-upload.dto';
 import {
+  CompleteUploadResponseDto,
   PartUrlsResponseDto,
   StartUploadResponseDto,
   UploadStateResponseDto,
+  VideoStatusResponseDto,
 } from './dto/video-responses.dto';
 import { VIDEOS_THROTTLE } from './videos.constants';
 import { VideosService } from './videos.service';
@@ -125,5 +127,43 @@ export class VideosController {
   ): Promise<UploadStateResponseDto> {
     const state = await this.videosService.getUploadState(user.sub, publicId);
     return UploadStateResponseDto.from(state);
+  }
+
+  @Post(':publicId/upload/complete')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary: 'Complete the upload',
+    description:
+      'Closes the upload from the parts in storage and queues the video for ' +
+      'processing. Idempotent: calling it again while processing returns 202.',
+  })
+  @ApiResponse({ status: 202, type: CompleteUploadResponseDto })
+  @ApiErrors(
+    ...OWNER_ERRORS,
+    [409, 'UPLOAD_INCOMPLETE or VIDEO_NOT_DRAFT (already ready or error)'],
+  )
+  async completeUpload(
+    @CurrentUser() user: JwtPayload,
+    @Param('publicId') publicId: string,
+  ): Promise<CompleteUploadResponseDto> {
+    const video = await this.videosService.completeUpload(user.sub, publicId);
+    return CompleteUploadResponseDto.from(video);
+  }
+
+  @Get(':publicId/status')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary: 'Get the processing status',
+    description: 'Owner-only view of the video, at any status.',
+  })
+  @ApiResponse({ status: 200, type: VideoStatusResponseDto })
+  @ApiErrors(...OWNER_ERRORS)
+  async getStatus(
+    @CurrentUser() user: JwtPayload,
+    @Param('publicId') publicId: string,
+  ): Promise<VideoStatusResponseDto> {
+    const video = await this.videosService.getStatus(user.sub, publicId);
+    return VideoStatusResponseDto.from(video);
   }
 }

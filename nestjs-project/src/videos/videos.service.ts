@@ -3,11 +3,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import { QueryFailedError, Repository } from 'typeorm';
 import { ChannelsService } from '../channels/channels.service';
-import { StorageService } from '../storage/storage.service';
+import { MultipartUploadNotFoundError } from '../storage/storage.errors';
+import { StorageService, type UploadedPart } from '../storage/storage.service';
+import { VideoProcessingProducer } from '../video-processing/video-processing.producer';
 import { Video, VideoStatus } from './entities/video.entity';
 import {
   ChannelNotFoundException,
   InvalidPartNumberException,
+  UploadIncompleteException,
   VideoAccessDeniedException,
   VideoNotDraftException,
   VideoNotFoundException,
@@ -59,6 +62,7 @@ export class VideosService {
     private readonly videoRepository: Repository<Video>,
     private readonly channelsService: ChannelsService,
     private readonly storage: StorageService,
+    private readonly processingProducer: VideoProcessingProducer,
   ) {}
 
   // Pre-registers the video as a draft and opens the multipart upload; the
@@ -131,6 +135,74 @@ export class VideosService {
         size: p.size,
       })),
     };
+  }
+
+  // Closes the upload from the parts found in storage (never from a list the
+  // client sends) and hands the video to processing. Idempotent: a repeated
+  // call while processing publishes again, deduplicated by job id.
+  async completeUpload(userId: string, publicId: string): Promise<Video> {
+    const video = await this.findOwned(userId, publicId);
+
+    if (video.status === VideoStatus.DRAFT) {
+      await this.closeMultipartUpload(video);
+      await this.videoRepository.update(
+        { id: video.id, status: VideoStatus.DRAFT },
+        { status: VideoStatus.PROCESSING, upload_id: null },
+      );
+    } else if (video.status !== VideoStatus.PROCESSING) {
+      throw new VideoNotDraftException();
+    }
+
+    await this.processingProducer.enqueue(video.id);
+    return this.videoRepository.findOneByOrFail({ id: video.id });
+  }
+
+  async getStatus(userId: string, publicId: string): Promise<Video> {
+    return this.findOwned(userId, publicId);
+  }
+
+  private async closeMultipartUpload(video: Video): Promise<void> {
+    let parts: UploadedPart[];
+    try {
+      parts = await this.storage.listUploadedParts(
+        video.storage_key,
+        video.upload_id!,
+      );
+    } catch (err) {
+      if (!(err instanceof MultipartUploadNotFoundError)) throw err;
+      // A previous call completed it in storage but did not reach the status
+      // update: the object being there with the declared size is enough.
+      await this.assertObjectComplete(video);
+      return;
+    }
+
+    const expected = partCount(video.size_bytes);
+    const total = parts.reduce((sum, p) => sum + p.size, 0);
+    const numbersMatch =
+      parts.length === expected &&
+      parts.every((p, i) => p.partNumber === i + 1);
+    if (!numbersMatch || total !== video.size_bytes) {
+      throw new UploadIncompleteException();
+    }
+
+    try {
+      await this.storage.completeMultipartUpload(
+        video.storage_key,
+        video.upload_id!,
+        parts,
+      );
+    } catch (err) {
+      if (!(err instanceof MultipartUploadNotFoundError)) throw err;
+      // Completed by a concurrent call between the listing and this one.
+    }
+    await this.assertObjectComplete(video);
+  }
+
+  private async assertObjectComplete(video: Video): Promise<void> {
+    const object = await this.storage.headObject(video.storage_key);
+    if (object?.size !== video.size_bytes) {
+      throw new UploadIncompleteException();
+    }
   }
 
   private async insertDraft(fields: Partial<Video>): Promise<Video> {

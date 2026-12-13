@@ -1,19 +1,11 @@
-import { ConfigModule } from '@nestjs/config';
-import { Test, TestingModule } from '@nestjs/testing';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { ChannelsModule } from '../channels/channels.module';
-import storageConfig from '../config/storage.config';
-import { StorageModule } from '../storage/storage.module';
 import { StorageService } from '../storage/storage.service';
-import {
-  cleanAllTables,
-  createTestDataSource,
-} from '../test/create-test-data-source';
+import { cleanAllTables } from '../test/create-test-data-source';
 import {
   Owner,
-  VIDEO_TEST_ENTITIES,
   createOwner,
+  createVideosTestModule,
   putToSignedUrl,
 } from '../test/video-fixtures';
 import { Video, VideoStatus } from './entities/video.entity';
@@ -41,17 +33,7 @@ describe('VideosService — upload start (integration)', () => {
   let owner: Owner;
 
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({
-      imports: [
-        ConfigModule.forRoot({ isGlobal: true, load: [storageConfig] }),
-        TypeOrmModule.forRoot(createTestDataSource(VIDEO_TEST_ENTITIES).options),
-        TypeOrmModule.forFeature([Video]),
-        ChannelsModule,
-        StorageModule,
-      ],
-      providers: [VideosService],
-    }).compile();
-    await moduleRef.init();
+    moduleRef = await createVideosTestModule();
     dataSource = moduleRef.get(DataSource);
     service = moduleRef.get(VideosService);
     storage = moduleRef.get(StorageService);
