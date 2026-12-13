@@ -8,7 +8,7 @@ import { StorageService } from './storage.service';
 const MIN_PART_SIZE = 5 * 1024 * 1024; // S3/MinIO minimum for non-last parts
 
 async function putPart(url: string, body: Buffer): Promise<void> {
-  const res = await fetch(url, { method: 'PUT', body });
+  const res = await fetch(url, { method: 'PUT', body: new Uint8Array(body) });
   expect(res.status).toBe(200);
 }
 
@@ -18,7 +18,9 @@ describe('StorageService (integration)', () => {
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule.forRoot({ isGlobal: true, load: [storageConfig] })],
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, load: [storageConfig] }),
+      ],
       providers: [StorageService],
     }).compile();
     await moduleRef.init();
@@ -105,8 +107,12 @@ describe('StorageService (integration)', () => {
       const res = await fetch(url, { headers: { Range: 'bytes=0-99' } });
 
       expect(res.status).toBe(206);
-      expect(res.headers.get('content-range')).toBe(`bytes 0-99/${body.length}`);
-      expect(Buffer.from(await res.arrayBuffer())).toEqual(body.subarray(0, 100));
+      expect(res.headers.get('content-range')).toBe(
+        `bytes 0-99/${body.length}`,
+      );
+      expect(Buffer.from(await res.arrayBuffer())).toEqual(
+        body.subarray(0, 100),
+      );
     });
 
     it('should return the requested Content-Disposition', async () => {

@@ -88,7 +88,7 @@ describe('Video watch, stream and download (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ part_numbers: [1] })
       .expect(200);
-    expect(await putToUrl(signed.body.urls[0].url, body)).toBe(200);
+    expect(await putToUrl(signed.body.urls[0].url as string, body)).toBe(200);
     await api()
       .post(`/videos/${publicId}/upload/complete`)
       .set('Authorization', `Bearer ${token}`)
@@ -96,9 +96,11 @@ describe('Video watch, stream and download (e2e)', () => {
     return publicId;
   }
 
-  async function waitWhileProcessing(
-    publicId: string,
-  ): Promise<{ status: string; error_code: string | null; duration_seconds: number | null }> {
+  async function waitWhileProcessing(publicId: string): Promise<{
+    status: string;
+    error_code: string | null;
+    duration_seconds: number | null;
+  }> {
     for (let i = 0; i < 100; i++) {
       const res = await api()
         .get(`/videos/${publicId}/status`)
@@ -134,7 +136,9 @@ describe('Video watch, stream and download (e2e)', () => {
     });
 
     it('streams-with-range-requests', async () => {
-      const redirect = await api().get(`/videos/${publicId}/stream`).expect(302);
+      const redirect = await api()
+        .get(`/videos/${publicId}/stream`)
+        .expect(302);
 
       const res = await fetch(redirect.headers.location, {
         headers: { Range: 'bytes=0-1023' },

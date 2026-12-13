@@ -94,8 +94,8 @@ describe('Video upload start (e2e)', () => {
     let publicId: string;
 
     beforeEach(async () => {
-      publicId = (await startUpload(startBody({ size: 2048 })).expect(201))
-        .body.public_id;
+      publicId = (await startUpload(startBody({ size: 2048 })).expect(201)).body
+        .public_id;
     });
 
     it('signs-part-url-and-reports-uploaded-part', async () => {
@@ -108,10 +108,12 @@ describe('Video upload start (e2e)', () => {
       expect(signed.body.urls).toEqual([
         { part_number: 1, url: expect.any(String) },
       ]);
-      expect(Date.parse(signed.body.expires_at)).toBeGreaterThan(Date.now());
-      expect(await putToUrl(signed.body.urls[0].url, Buffer.alloc(2048))).toBe(
-        200,
+      expect(Date.parse(signed.body.expires_at as string)).toBeGreaterThan(
+        Date.now(),
       );
+      expect(
+        await putToUrl(signed.body.urls[0].url as string, Buffer.alloc(2048)),
+      ).toBe(200);
 
       const state = await request(app.getHttpServer())
         .get(`/videos/${publicId}/upload`)

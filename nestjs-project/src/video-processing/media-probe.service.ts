@@ -58,7 +58,9 @@ export class MediaProbeService {
       input,
     ]);
     if (result.code !== 0) throw failure('ffprobe', result);
-    return parseProbeOutput(JSON.parse(result.stdout.toString()) as ProbeOutput);
+    return parseProbeOutput(
+      JSON.parse(result.stdout.toString()) as ProbeOutput,
+    );
   }
 
   async extractThumbnail(input: string, atSeconds: number): Promise<Buffer> {

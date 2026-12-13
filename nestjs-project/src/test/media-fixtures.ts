@@ -17,7 +17,12 @@ export interface TestVideoOptions {
 // committed media files.
 export async function generateTestVideo(
   path: string,
-  { seconds = 3, width = 320, height = 240, audio = true }: TestVideoOptions = {},
+  {
+    seconds = 3,
+    width = 320,
+    height = 240,
+    audio = true,
+  }: TestVideoOptions = {},
 ): Promise<void> {
   const args = [
     '-v',

@@ -46,9 +46,11 @@ export async function createOwner(dataSource: DataSource): Promise<Owner> {
 }
 
 export async function putToSignedUrl(url: string, body: Buffer): Promise<void> {
-  const res = await fetch(url, { method: 'PUT', body });
+  const res = await fetch(url, { method: 'PUT', body: new Uint8Array(body) });
   if (res.status !== 200) {
-    throw new Error(`Part upload failed with ${res.status}: ${await res.text()}`);
+    throw new Error(
+      `Part upload failed with ${res.status}: ${await res.text()}`,
+    );
   }
 }
 

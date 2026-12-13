@@ -48,8 +48,8 @@ function ApiErrors(...errors: [status: number, description: string][]) {
 }
 
 const PUBLIC_ERRORS: [number, string][] = [
-  [404, 'VIDEO_NOT_FOUND — unknown public id'],
-  [409, 'VIDEO_NOT_READY — the video is not ready'],
+  [404, 'VIDEO_NOT_FOUND ï¿½ unknown public id'],
+  [409, 'VIDEO_NOT_READY ï¿½ the video is not ready'],
 ];
 
 interface RedirectTarget {
@@ -130,10 +130,10 @@ export class VideosController {
     description: 'Lists the parts already in storage, so a client can resume.',
   })
   @ApiResponse({ status: 200, type: UploadStateResponseDto })
-  @ApiErrors(
-    ...OWNER_ERRORS,
-    [409, 'VIDEO_NOT_DRAFT â€” the upload was already completed'],
-  )
+  @ApiErrors(...OWNER_ERRORS, [
+    409,
+    'VIDEO_NOT_DRAFT â€” the upload was already completed',
+  ])
   async getUploadState(
     @CurrentUser() user: JwtPayload,
     @Param('publicId') publicId: string,
@@ -152,10 +152,10 @@ export class VideosController {
       'processing. Idempotent: calling it again while processing returns 202.',
   })
   @ApiResponse({ status: 202, type: CompleteUploadResponseDto })
-  @ApiErrors(
-    ...OWNER_ERRORS,
-    [409, 'UPLOAD_INCOMPLETE or VIDEO_NOT_DRAFT (already ready or error)'],
-  )
+  @ApiErrors(...OWNER_ERRORS, [
+    409,
+    'UPLOAD_INCOMPLETE or VIDEO_NOT_DRAFT (already ready or error)',
+  ])
   async completeUpload(
     @CurrentUser() user: JwtPayload,
     @Param('publicId') publicId: string,
@@ -189,7 +189,9 @@ export class VideosController {
   })
   @ApiResponse({ status: 200, type: VideoResponseDto })
   @ApiErrors(...PUBLIC_ERRORS)
-  async getVideo(@Param('publicId') publicId: string): Promise<VideoResponseDto> {
+  async getVideo(
+    @Param('publicId') publicId: string,
+  ): Promise<VideoResponseDto> {
     return VideoResponseDto.from(
       await this.videosService.getPublicVideo(publicId),
     );
@@ -230,11 +232,14 @@ export class VideosController {
   @Redirect()
   @ApiOperation({
     summary: 'Get the thumbnail',
-    description: 'Redirects to a signed storage URL (valid 6 hours) of the JPEG.',
+    description:
+      'Redirects to a signed storage URL (valid 6 hours) of the JPEG.',
   })
   @ApiResponse({ status: 302, description: 'Location: signed storage URL' })
   @ApiErrors(...PUBLIC_ERRORS)
-  async thumbnail(@Param('publicId') publicId: string): Promise<RedirectTarget> {
+  async thumbnail(
+    @Param('publicId') publicId: string,
+  ): Promise<RedirectTarget> {
     return { url: await this.videosService.getThumbnailUrl(publicId) };
   }
 }

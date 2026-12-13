@@ -29,7 +29,9 @@ export class StartUploadDto {
 
   /** MIME type of the file; must be a `video/*` type. */
   @IsString()
-  @Matches(/^video\/[\w.+-]+$/, { message: 'content_type must be a video/* type' })
+  @Matches(/^video\/[\w.+-]+$/, {
+    message: 'content_type must be a video/* type',
+  })
   content_type: string;
 
   /** File size in bytes, up to 10 GiB (10737418240). */

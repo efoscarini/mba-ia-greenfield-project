@@ -123,7 +123,6 @@ export class VideosService {
           video.upload_id!,
           partNumber,
           PART_URL_EXPIRES_SECONDS,
-  READ_URL_EXPIRES_SECONDS,
         ),
       })),
     );

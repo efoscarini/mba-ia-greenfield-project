@@ -47,7 +47,9 @@ describe('VideoProcessingService (integration)', () => {
     moduleRef = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({ isGlobal: true, load: [storageConfig] }),
-        TypeOrmModule.forRoot(createTestDataSource(VIDEO_TEST_ENTITIES).options),
+        TypeOrmModule.forRoot(
+          createTestDataSource(VIDEO_TEST_ENTITIES).options,
+        ),
         TypeOrmModule.forFeature([Video]),
         StorageModule,
       ],

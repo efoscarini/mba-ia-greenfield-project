@@ -58,9 +58,9 @@ describe('Video upload completion and status (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ part_numbers: [1] })
       .expect(200);
-    expect(await putToUrl(signed.body.urls[0].url, Buffer.alloc(SIZE, 9))).toBe(
-      200,
-    );
+    expect(
+      await putToUrl(signed.body.urls[0].url as string, Buffer.alloc(SIZE, 9)),
+    ).toBe(200);
   }
 
   const complete = () =>

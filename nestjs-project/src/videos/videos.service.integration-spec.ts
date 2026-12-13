@@ -101,9 +101,16 @@ describe('VideosService — upload start (integration)', () => {
     it('should sign a part URL whose upload shows up in the upload state', async () => {
       const video = await service.startUpload(owner.user.id, input);
 
-      const signed = await service.signPartUrls(owner.user.id, video.public_id, [1]);
+      const signed = await service.signPartUrls(
+        owner.user.id,
+        video.public_id,
+        [1],
+      );
       await putToSignedUrl(signed.urls[0].url, Buffer.alloc(input.size, 7));
-      const state = await service.getUploadState(owner.user.id, video.public_id);
+      const state = await service.getUploadState(
+        owner.user.id,
+        video.public_id,
+      );
 
       expect(signed.urls.map((u) => u.partNumber)).toEqual([1]);
       expect(signed.expiresAt.getTime()).toBeGreaterThan(Date.now());

@@ -57,11 +57,14 @@ export async function loginNewUser(
     .post('/auth/login')
     .send({ email, password })
     .expect(200);
-  return { token: (res.body as { access_token: string }).access_token, userId: user.id };
+  return {
+    token: (res.body as { access_token: string }).access_token,
+    userId: user.id,
+  };
 }
 
 export async function putToUrl(url: string, body: Buffer): Promise<number> {
-  const res = await fetch(url, { method: 'PUT', body });
+  const res = await fetch(url, { method: 'PUT', body: new Uint8Array(body) });
   await res.arrayBuffer();
   return res.status;
 }
