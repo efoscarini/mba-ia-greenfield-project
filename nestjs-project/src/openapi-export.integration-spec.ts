@@ -128,4 +128,36 @@ describe('exportSpec (integration)', () => {
       }
     }
   });
+
+  it('includes every videos route with its methods', () => {
+    const paths = document.paths as Record<string, Record<string, unknown>>;
+    const routes = Object.entries(paths)
+      .filter(([p]) => p.startsWith('/videos'))
+      .flatMap(([p, methods]) =>
+        Object.keys(methods).map((m) => `${m.toUpperCase()} ${p}`),
+      )
+      .sort();
+
+    expect(routes).toEqual([
+      'GET /videos/{publicId}',
+      'GET /videos/{publicId}/download',
+      'GET /videos/{publicId}/status',
+      'GET /videos/{publicId}/stream',
+      'GET /videos/{publicId}/thumbnail',
+      'GET /videos/{publicId}/upload',
+      'POST /videos',
+      'POST /videos/{publicId}/upload/complete',
+      'POST /videos/{publicId}/upload/part-urls',
+    ]);
+  });
+
+  it('marks the owner-only videos routes with the access-token requirement', () => {
+    const paths = document.paths as Record<
+      string,
+      Record<string, { security?: unknown[] }>
+    >;
+
+    expect(paths['/videos'].post.security).toEqual([{ 'access-token': [] }]);
+    expect(paths['/videos/{publicId}/stream'].get.security).toBeUndefined();
+  });
 });
