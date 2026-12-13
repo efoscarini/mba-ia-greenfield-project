@@ -14,10 +14,12 @@ import {
   VideoAccessDeniedException,
   VideoNotDraftException,
   VideoNotFoundException,
+  VideoNotReadyException,
 } from './exceptions/video.exceptions';
 import { generatePublicId, isValidPublicId } from './public-id';
 import {
   PART_URL_EXPIRES_SECONDS,
+  READ_URL_EXPIRES_SECONDS,
   UPLOAD_PART_SIZE_BYTES,
   originalKey,
   partCount,
@@ -47,6 +49,12 @@ export interface UploadState {
   partSize: number;
   partCount: number;
   uploadedParts: { partNumber: number; size: number }[];
+}
+
+// RFC 6266: an ASCII fallback plus the UTF-8 name for clients that read it.
+function attachmentDisposition(filename: string): string {
+  const ascii = filename.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
 
 function isPublicIdCollision(err: unknown): boolean {
@@ -115,6 +123,7 @@ export class VideosService {
           video.upload_id!,
           partNumber,
           PART_URL_EXPIRES_SECONDS,
+  READ_URL_EXPIRES_SECONDS,
         ),
       })),
     );
@@ -159,6 +168,44 @@ export class VideosService {
 
   async getStatus(userId: string, publicId: string): Promise<Video> {
     return this.findOwned(userId, publicId);
+  }
+
+  // Public reads: a ready video can be watched by anyone with its URL; Phase
+  // 04 adds publication and visibility on top of this check.
+  async getPublicVideo(publicId: string): Promise<Video> {
+    if (!isValidPublicId(publicId)) throw new VideoNotFoundException();
+    const video = await this.videoRepository.findOneBy({ public_id: publicId });
+    if (!video) throw new VideoNotFoundException();
+    if (video.status !== VideoStatus.READY) throw new VideoNotReadyException();
+    return video;
+  }
+
+  // The bytes never pass through the API: these are short-lived storage URLs
+  // the client is redirected to; storage answers Range requests with 206.
+  async getStreamUrl(publicId: string): Promise<string> {
+    const video = await this.getPublicVideo(publicId);
+    return this.signRead(video.storage_key);
+  }
+
+  async getDownloadUrl(publicId: string): Promise<string> {
+    const video = await this.getPublicVideo(publicId);
+    return this.signRead(
+      video.storage_key,
+      attachmentDisposition(video.original_filename),
+    );
+  }
+
+  async getThumbnailUrl(publicId: string): Promise<string> {
+    const video = await this.getPublicVideo(publicId);
+    return this.signRead(video.thumbnail_key!);
+  }
+
+  private signRead(key: string, contentDisposition?: string): Promise<string> {
+    return this.storage.signGetObject(key, {
+      audience: 'public',
+      expiresIn: READ_URL_EXPIRES_SECONDS,
+      contentDisposition,
+    });
   }
 
   private async closeMultipartUpload(video: Video): Promise<void> {

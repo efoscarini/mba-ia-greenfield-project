@@ -6,11 +6,13 @@ import {
   HttpStatus,
   Param,
   Post,
+  Redirect,
   applyDecorators,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
   getSchemaPath,
@@ -18,6 +20,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Public } from '../auth/decorators/public.decorator';
 import { ApiErrorEnvelope } from '../common/openapi/api-error-envelope.dto';
 import { PartUrlsDto } from './dto/part-urls.dto';
 import { StartUploadDto } from './dto/start-upload.dto';
@@ -26,6 +29,7 @@ import {
   PartUrlsResponseDto,
   StartUploadResponseDto,
   UploadStateResponseDto,
+  VideoResponseDto,
   VideoStatusResponseDto,
 } from './dto/video-responses.dto';
 import { VIDEOS_THROTTLE } from './videos.constants';
@@ -41,6 +45,15 @@ function ApiErrors(...errors: [status: number, description: string][]) {
       }),
     ),
   );
+}
+
+const PUBLIC_ERRORS: [number, string][] = [
+  [404, 'VIDEO_NOT_FOUND — unknown public id'],
+  [409, 'VIDEO_NOT_READY — the video is not ready'],
+];
+
+interface RedirectTarget {
+  url: string;
 }
 
 const OWNER_ERRORS: [number, string][] = [
@@ -165,5 +178,63 @@ export class VideosController {
   ): Promise<VideoStatusResponseDto> {
     const video = await this.videosService.getStatus(user.sub, publicId);
     return VideoStatusResponseDto.from(video);
+  }
+
+  @Public()
+  @Get(':publicId')
+  @ApiParam({ name: 'publicId', description: 'Unique 11-character video id' })
+  @ApiOperation({
+    summary: 'Get a video',
+    description: 'Data of a ready video, reachable by its unique URL.',
+  })
+  @ApiResponse({ status: 200, type: VideoResponseDto })
+  @ApiErrors(...PUBLIC_ERRORS)
+  async getVideo(@Param('publicId') publicId: string): Promise<VideoResponseDto> {
+    return VideoResponseDto.from(
+      await this.videosService.getPublicVideo(publicId),
+    );
+  }
+
+  @Public()
+  @Get(':publicId/stream')
+  @Redirect()
+  @ApiOperation({
+    summary: 'Stream a video',
+    description:
+      'Redirects to a signed storage URL (valid 6 hours) that answers Range ' +
+      'requests with 206 Partial Content, so playback needs no full download.',
+  })
+  @ApiResponse({ status: 302, description: 'Location: signed storage URL' })
+  @ApiErrors(...PUBLIC_ERRORS)
+  async stream(@Param('publicId') publicId: string): Promise<RedirectTarget> {
+    return { url: await this.videosService.getStreamUrl(publicId) };
+  }
+
+  @Public()
+  @Get(':publicId/download')
+  @Redirect()
+  @ApiOperation({
+    summary: 'Download a video',
+    description:
+      'Redirects to a signed storage URL (valid 6 hours) served with ' +
+      '`Content-Disposition: attachment` and the original file name.',
+  })
+  @ApiResponse({ status: 302, description: 'Location: signed storage URL' })
+  @ApiErrors(...PUBLIC_ERRORS)
+  async download(@Param('publicId') publicId: string): Promise<RedirectTarget> {
+    return { url: await this.videosService.getDownloadUrl(publicId) };
+  }
+
+  @Public()
+  @Get(':publicId/thumbnail')
+  @Redirect()
+  @ApiOperation({
+    summary: 'Get the thumbnail',
+    description: 'Redirects to a signed storage URL (valid 6 hours) of the JPEG.',
+  })
+  @ApiResponse({ status: 302, description: 'Location: signed storage URL' })
+  @ApiErrors(...PUBLIC_ERRORS)
+  async thumbnail(@Param('publicId') publicId: string): Promise<RedirectTarget> {
+    return { url: await this.videosService.getThumbnailUrl(publicId) };
   }
 }

@@ -20,6 +20,28 @@ services:
       redis:
         condition: service_healthy
 
+  video-worker:
+    # Same image and code as the API; runs only the processing queue consumer.
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    volumes:
+      - .:/home/node/app
+      - node_modules:/home/node/app/node_modules
+    # node_modules is installed from the nestjs-api container (see CLAUDE.md);
+    # wait for it on a fresh volume instead of crashing.
+    command:
+      - sh
+      - -c
+      - until [ -f node_modules/.package-lock.json ]; do echo "waiting for npm install"; sleep 5; done; exec npm run start:worker:dev
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   db:
     image: postgres:17
     ports:
